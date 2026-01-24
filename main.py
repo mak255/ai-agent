@@ -4,7 +4,7 @@ import argparse
 from google import genai
 from google.genai import types
 from prompts import system_prompt
-from functions.call_function import available_functions
+from functions.call_function import available_functions, call_function
 
 
 def main():
@@ -43,8 +43,18 @@ def main():
         print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
 
     if response.function_calls:
+        function_result = []
         for function_call in response.function_calls:
-            print(f"Calling function: {function_call.name}({function_call.args})")
+            function_call_result = call_function(function_call, verbose=args.verbose)
+            if len(function_call_result.parts) == 0:
+                raise Exception("Function call result has no parts")
+            if function_call_result.parts[0].function_response is None:
+                raise Exception("Function call result has no function response")
+            if function_call_result.parts[0].function_response.response is None:
+                raise Exception("Function call result has no response")
+            function_result.append(function_call_result.parts[0])
+            if args.verbose:
+                print(f"-> {function_call_result.parts[0].function_response.response}")
     else:
         print(response.text)
 
