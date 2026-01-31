@@ -27,6 +27,15 @@ def main():
             parts=[types.Part(text=args.user_prompt)],
         )
     ]
+    for _ in range(20):
+        generate_content(client, messages, args)
+    print("Max iterations reached")
+    exit(-1)
+
+
+def generate_content(
+    client: genai.Client, messages: list[types.Content], args: argparse.Namespace
+):
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=messages,
@@ -42,6 +51,10 @@ def main():
         print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
         print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
 
+    if response.candidates:
+        for candidate in response.candidates:
+            messages.append(candidate.content)
+
     if response.function_calls:
         function_result = []
         for function_call in response.function_calls:
@@ -55,8 +68,15 @@ def main():
             function_result.append(function_call_result.parts[0])
             if args.verbose:
                 print(f"-> {function_call_result.parts[0].function_response.response}")
+        messages.append(
+            types.Content(
+                role="user",
+                parts=function_result,
+            )
+        )
     else:
         print(response.text)
+        exit(0)
 
 
 if __name__ == "__main__":
